@@ -1,0 +1,43 @@
+{
+  "name": "nasa-bio-dashboard",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "summarize": "node backend/scripts/summarize.js",
+    "embed": "node backend/scripts/generateEmbeddings.js",
+    "train": "node backend/scripts/trainModel.js",
+    "auto-retrain": "node backend/scripts/autoRetrain.js",
+    "fix-keywords": "node backend/scripts/fixKeywords.js",
+    "check-quality": "node backend/scripts/checkQuality.js",
+    "db:test": "node backend/scripts/testDb.js",
+    "db:count": "node backend/scripts/countPublications.js",
+    "env:diag": "node backend/scripts/envDiagnostics.js",
+    "summaries:backfill": "node backend/scripts/backfillSummaries.js",
+    "entities:extract": "node backend/scripts/extractEntities.js",
+    "topics:cluster": "node backend/scripts/clusterTopics.js",
+    "topicSummary": "node backend/scripts/topicSummary.js",
+    "fixProviders": "node backend/scripts/fixEmbeddingProviders.js",
+    "reEmbed": "node backend/scripts/reEmbedAll.js"
+  },
+  "dependencies": {
+    "@xenova/transformers": "^2.16.1",
+    "csv-parser": "latest",
+    "d3-force": "^3.0.0",
+    "dotenv": "latest",
+    "mongoose": "latest",
+    "next": "latest",
+    "node-cron": "^3.0.3",
+    "node-fetch": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "swr": "latest",
+    "tailwindcss": "^3.4.13"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.47"
+  }
+}

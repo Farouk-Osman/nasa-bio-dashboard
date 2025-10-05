@@ -1,0 +1,131 @@
+Chat History Export - nasa-bio-dashboard
+Generated: 2025-10-04T00:00:00Z (approx) 
+
+NOTE: This file consolidates the known conversation phases and technical evolution based on the in-session structured summary. Some earlier granular turn-by-turn utterances may not be fully available; this is a reconstructive log capturing intent, actions, and outcomes.
+
+---
+PHASED HISTORY
+
+Phase 1: Initial Setup & Runtime Fixes
+- Goal: Get Next.js app running (pages router) and resolve startup routing error (pages/app directory issue).
+- Actions: Adjusted project structure; ensured Next.js pages router works.
+- Outcome: Application boots successfully.
+
+Phase 2: Data Ingestion Pipeline
+- CSV ingestion into MongoDB via Mongoose model `Publication`.
+- Implemented header normalization and upsert logic.
+- Initial summaries defaulted to title when absent.
+
+Phase 3: Semantic Search Architecture Draft
+- Added embeddings utility (OpenAI primary; Hugging Face fallback attempted).
+- Multi-stage search: stored vector similarity → on-the-fly Hugging Face similarity → lexical / regex fallback.
+- Designed for resilience when vector provider fails.
+
+Phase 4: Admin & Analytics Endpoints
+- Added endpoints: /api/admin/stats, /api/admin/overview, /api/graph, /api/analytics/overview.
+- Graph: Co-occurrence / force-directed concept (titles/entities).
+
+Phase 5: Summarization Attempts
+- Tried Hugging Face BART summarization (403 permission issue).
+- Introduced `summaryMeta` with provenance.
+- Added fallback keyword-based summaries when true model unavailable.
+- Migration script to backfill missing summaries.
+
+Phase 6: Hybrid Search Implementation
+- Combined lexical + vector scores with adjustable alpha blending.
+- Added caching layer for repeated queries.
+- UI (`results.js`) updated with: mode switch, alpha slider, minScore filter, score breakdown display.
+
+Phase 7: Entity Extraction & Topic Clustering Attempt
+- Implemented rule/dictionary-based entity/category extraction and persisted categories.
+- Topic clustering initially failed due to empty embeddings (all zero-length arrays).
+
+Phase 8: Embedding Debugging & Root Cause
+- Added diagnostic logging to embeddings module.
+- Discovered Hugging Face feature-extraction calls returning 403 (permission) without explicit error propagation.
+- Root cause: Silent failure returned empty arrays → downstream clustering impossible.
+
+Phase 9: Fallback & Recovery
+- Enhanced embeddings logic: HF 403 detection sets `hfDisabled` flag.
+- Added local model attempt (`@xenova/transformers`).
+- Implemented deterministic hashed fallback embeddings (384-dim) to unblock processing.
+- Added `embeddingMeta` (provider, dim, createdAt).
+- Regenerated embeddings for all documents (602/602 now have non-empty vectors – albeit low semantic fidelity with hash fallback).
+- Custom KMeans clustering succeeded (k=4) with naive token-derived labels (e.g., 'space', 'spaceflight').
+- Added topic distribution reporting script.
+
+Phase 10: Provider Attribution Refinement (Recent Work)
+- Identified mismatch: documents marked as 'hf' though produced by hash fallback after HF 403.
+- Objective: Accurate provenance for future re-embedding with real semantic models.
+- Implemented `currentProvider` tracking in `utils/embeddings.js` (openai | hf | local | hash) and exported `getEmbeddingProvider()`.
+- Updated `generateEmbeddings.js` to store correct `embeddingMeta.provider` per call.
+- Migration script `fixEmbeddingProviders.js` created & executed; all 602 documents updated to reflect actual provider (hash) where appropriate.
+
+---
+KEY FILES & PURPOSES
+- backend/models/Publication.js: Mongoose schema (title, summary, embedding, embeddingMeta, summaryMeta, topic, topicLabel, categories).
+- utils/embeddings.js: Provider cascade (OpenAI → Hugging Face → local (@xenova) → deterministic hash) with logging & provider tracking.
+- backend/scripts/generateEmbeddings.js: Batch embedding generation; now uses real-time provider detection.
+- backend/scripts/fixEmbeddingProviders.js: Migration to correct historical provider labels.
+- backend/scripts/clusterTopics.js: KMeans clustering on embeddings; token frequency heuristic for topic labeling.
+- backend/scripts/topicSummary.js: Aggregates topic distribution counts.
+- backend/scripts/countNonEmptyEmbeddings.js: Verification tool for embedding population.
+- backend/scripts/backfillSummaries.js: Fallback summary generation.
+- pages/results.js: Search UI (hybrid controls & scoring diagnostics).
+
+---
+EMBEDDING PIPELINE STATUS
+- Current vectors: Length 384 (hash fallback normalization), provider='hash'.
+- Semantic quality: Low; placeholder until valid OpenAI/HF embeddings are re-generated.
+- All documents populated (602 non-empty).
+- Clustering functional on placeholder vectors (limited semantic separability).
+
+---
+SEARCH SYSTEM
+- Hybrid scoring: lexical pre-filter + cosine similarity fusion.
+- Adjustable alpha for weighting vector vs lexical relevance.
+- Resilient fallback path ensures queries return results even without semantic provider.
+
+---
+SUMMARY & ENTITY LAYERS
+- Summaries: Title or keyword fallback plus `summaryMeta` provenance (model vs fallback).
+- Entities/Categories: Basic dictionary-based extraction; stored for potential graph & filtering.
+
+---
+OUTSTANDING IMPROVEMENTS (Identified)
+1. Replace hash embeddings with true semantic embeddings (OpenAI or authorized HF) and re-cluster.
+2. More nuanced topic labeling (e.g., keyphrase extraction over cluster centroid documents).
+3. Quality summaries via robust model (once permission issues resolved).
+4. Reranking layer (e.g., cross-encoder) for top-N refinement.
+5. UI enhancement: display provider badge, topic tags, and provenance.
+6. Evaluate scoring distribution & add MRR / nDCG style diagnostics.
+
+---
+RECENT METRICS / OUTPUTS
+- Embedding regeneration: ~2.8s for 331 remaining docs (post initial partial run).
+- Clustering result counts (k=4) example distribution: 195 / 172 / 130 / 105 (labels coarse).
+- Migration script: scanned=602 updated=602 provider corrections applied.
+
+---
+RISK / TECH DEBT NOTES
+- Hash fallback may mask issues if mistaken for real embeddings (mitigated by correct provider labeling now).
+- Topic coherence limited by pseudo-embeddings; downstream analytics should flag provisional status.
+- Silent API failures (403) now partially mitigated; consider explicit exception throw for easier monitoring.
+
+---
+RE-EMBEDDING PLAYBOOK (FUTURE)
+1. Set OPENAI_API_KEY (or working HF token with correct model scope).
+2. Run: npm run embed -- --all
+3. Verify: node backend/scripts/countNonEmptyEmbeddings.js (expect provider=openai or hf).
+4. Re-cluster: npm run topics:cluster
+5. Summarize (if model restored): npm run summarize (or improved summarization script).
+6. Invalidate / rebuild any vector caches.
+
+---
+GLOSSARY
+- embeddingMeta.provider: Source of current embedding vector (openai|hf|local|hash|unknown).
+- summaryMeta: Summary provenance metadata (model, strategy, createdAt).
+- hash embedding: Deterministic fallback vector enabling pipeline continuity without semantic content.
+
+---
+END OF EXPORT
